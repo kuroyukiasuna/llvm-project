@@ -2971,6 +2971,16 @@ def int_protected_field_ptr :
                         [LLVMMatchType<0>, llvm_i64_ty, llvm_i1_ty],
                         [IntrNoMem, ImmArg<ArgIndex<2>>]>;
 
+//===----------------- ALICESOFT & Hoshimi Inc Intrinsics -----------------===//
+
+def int_hidden_load
+  : DefaultAttrsIntrinsic<[llvm_any_ty], [llvm_anyptr_ty],
+                          [IntrReadMem, IntrArgMemOnly, NoCapture<ArgIndex<0>>]>;
+
+def int_hidden_store
+  : DefaultAttrsIntrinsic<[], [llvm_any_ty, llvm_anyptr_ty],
+                          [IntrWriteMem, IntrArgMemOnly, NoCapture<ArgIndex<1>>]>;
+
 //===----------------------------------------------------------------------===//
 // Target-specific intrinsics
 //===----------------------------------------------------------------------===//

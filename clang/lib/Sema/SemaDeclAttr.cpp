@@ -8600,6 +8600,14 @@ ProcessDeclAttribute(Sema &S, Decl *D, const ParsedAttr &AL,
     handleMSStructAttr(S, D, AL);
     break;
 
+  case ParsedAttr::AT_Eatable:
+    handleSimpleAttribute<EatableAttr>(S, D, AL);
+    break;
+
+  case ParsedAttr::AT_Eye_Unopenable:
+    handleSimpleAttribute<Eye_UnopenableAttr>(S, D, AL);
+    break;
+
   case ParsedAttr::AT_GCCStruct:
     handleGCCStructAttr(S, D, AL);
     break;

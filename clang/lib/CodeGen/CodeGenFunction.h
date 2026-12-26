@@ -4572,6 +4572,11 @@ public:
   void EmitStoreOfScalar(llvm::Value *value, LValue lvalue,
                          bool isInit = false);
 
+  /// emit unopenable related IRs
+  /// alicesoft
+  llvm::Value *EmitHiddenLoad(Address Addr, QualType Ty);
+  void EmitHiddenStore(llvm::Value *Value, Address Addr, QualType Ty);
+
   /// EmitLoadOfLValue - Given an expression that represents a value lvalue,
   /// this method emits the address of the lvalue, then loads the result as an
   /// rvalue, returning the rvalue.

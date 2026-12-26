@@ -2204,6 +2204,10 @@ static Attribute::AttrKind getAttrFromCode(uint64_t Code) {
     return Attribute::NoInline;
   case bitc::ATTR_KIND_NO_RECURSE:
     return Attribute::NoRecurse;
+  case bitc::ATTR_KIND_EATABLE:
+    return Attribute::Eatable;
+  case bitc::ATTR_KIND_EYE_UNOPENABLE:
+    return Attribute::Eye_Unopenable;
   case bitc::ATTR_KIND_NO_MERGE:
     return Attribute::NoMerge;
   case bitc::ATTR_KIND_NON_LAZY_BIND:

@@ -2678,6 +2678,20 @@ def NonNull : InheritableParamAttr {
   let Documentation = [NonNullDocs];
 }
 
+def Eatable : DeclOrTypeAttr {
+  let Spellings = [CXX11<"campbbq", "eatable">,
+                   C23<"campbbq", "eatable">];
+  let Subjects = SubjectList<[ParmVar]>;
+  let Documentation = [Undocumented];
+}
+
+def Eye_Unopenable : DeclOrTypeAttr {
+  let Spellings = [CXX11<"campbbq", "eye_unopenable">,
+                   C23<"campbbq", "eye_unopenable">];
+  let Subjects = SubjectList<[NonBitField], ErrorDiag>; // NonBitField as there's no addressable memory for bit fields
+  let Documentation = [Undocumented];
+}
+
 def ReturnsNonNull : InheritableAttr {
   let Spellings = [GCC<"returns_nonnull">];
   let Subjects = SubjectList<[ObjCMethod, Function]>;

@@ -463,8 +463,9 @@ DeadArgumentEliminationPass::surveyUses(const Value *V,
 /// We consider arguments of non-internal functions to be intrinsically alive as
 /// well as arguments to functions which have their "address taken".
 void DeadArgumentEliminationPass::surveyFunction(const Function &F) {
-  // Can only change function signature for functions with local linkage.
-  if (!F.hasLocalLinkage()) {
+  // External signatures are fixed unless a parameter explicitly opts in.
+  if (!F.hasLocalLinkage() &&
+      (F.isIntrinsic() || !F.getAttributes().hasAttrSomewhere(Attribute::Eatable))) {
     markFrozen(F);
     return;
   }
@@ -577,8 +578,11 @@ void DeadArgumentEliminationPass::surveyFunction(const Function &F) {
   }
 
   // Now we've inspected all callers, record the liveness of our return values.
+  bool ForceRetLive = !F.hasLocalLinkage();
   for (unsigned Ri = 0; Ri != RetCount; ++Ri)
-    markValue(createRet(&F, Ri), RetValLiveness[Ri], MaybeLiveRetUses[Ri]);
+    markValue(createRet(&F, Ri),
+              ForceRetLive ? Live : RetValLiveness[Ri],
+              MaybeLiveRetUses[Ri]);
 
   LLVM_DEBUG(dbgs() << "DeadArgumentEliminationPass - Inspecting args for fn: "
                     << F.getName() << "\n");
@@ -589,7 +593,15 @@ void DeadArgumentEliminationPass::surveyFunction(const Function &F) {
   for (Function::const_arg_iterator AI = F.arg_begin(), E = F.arg_end();
        AI != E; ++AI, ++ArgI) {
     Liveness Result;
-    if (F.getFunctionType()->isVarArg()) {
+    if (AI->hasAttribute(llvm::Attribute::Eatable)) {
+      Result = MaybeLive;
+      MaybeLiveArgUses.clear();
+    } else if (!F.hasLocalLinkage()) {
+      // We only got here because the function has at least one eatable param;
+      // for every other argument, external callers may rely on it, so keep it
+      // live to preserve the rest of the signature.
+      Result = Live;
+    } else if (F.getFunctionType()->isVarArg()) {
       // Variadic functions will already have a va_arg function expanded inside
       // them, making them potentially very sensitive to ABI changes resulting
       // from removing arguments entirely, so don't. For example AArch64 handles
@@ -1118,6 +1130,18 @@ PreservedAnalyses DeadArgumentEliminationPass::run(Module &M,
   // live. We assume all arguments are dead unless proven otherwise (allowing us
   // to determine that dead arguments passed into recursive functions are dead).
   LLVM_DEBUG(dbgs() << "DeadArgumentEliminationPass - Determining liveness\n");
+
+  for (Function &F : M) {
+    if (F.isDeclaration())
+      continue;
+    for (Argument &A : F.args()) {
+      if (A.hasAttribute(Attribute::Eatable) && !A.use_empty()) {
+        A.replaceAllUsesWith(PoisonValue::get(A.getType()));
+        Changed = true;
+      }
+    }
+  }
+
   for (auto &F : M)
     surveyFunction(F);
 

@@ -242,6 +242,8 @@ class LValue {
   // this lvalue.
   bool Nontemporal : 1;
 
+  bool Hidden : 1;
+
   LValueBaseInfo BaseInfo;
   TBAAAccessInfo TBAAInfo;
 
@@ -268,6 +270,7 @@ private:
     this->Ivar = this->ObjIsArray = this->NonGC = this->GlobalObjCRef = false;
     this->ImpreciseLifetime = false;
     this->Nontemporal = false;
+    this->Hidden = false;
     this->ThreadLocalRef = false;
     this->BaseIvarExp = nullptr;
   }
@@ -329,6 +332,9 @@ public:
   }
   bool isNontemporal() const { return Nontemporal; }
   void setNontemporal(bool Value) { Nontemporal = Value; }
+
+  bool isHidden() const { return Hidden; }
+  void setHidden(bool Value) { Hidden = Value; }
 
   bool isObjCWeak() const {
     return Quals.getObjCGCAttr() == Qualifiers::Weak;

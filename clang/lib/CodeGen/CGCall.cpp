@@ -3472,6 +3472,15 @@ void CodeGenModule::ConstructAttributeList(StringRef Name,
       Attrs.addCapturesAttr(
           llvm::CaptureInfo(llvm::CaptureComponents::Address));
 
+    if (ParamType->hasAttr(attr::Eatable)) {
+      Attrs.addAttribute(llvm::Attribute::Eatable);
+    } else if (const auto *FD = dyn_cast_or_null<FunctionDecl>(
+                   CalleeInfo.getCalleeDecl().getDecl())) {
+      if (ArgNo < FD->getNumParams() &&
+          FD->getParamDecl(ArgNo)->hasAttr<EatableAttr>())
+        Attrs.addAttribute(llvm::Attribute::Eatable);
+    }
+
     if (Attrs.hasAttributes()) {
       unsigned FirstIRArg, NumIRArgs;
       std::tie(FirstIRArg, NumIRArgs) = IRFunctionArgs.getIRArgs(ArgNo);

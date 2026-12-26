@@ -242,6 +242,10 @@ def NoMerge : EnumAttr<"nomerge", IntersectPreserve, [FnAttr]>;
 /// Pointer is known to be not null.
 def NonNull : EnumAttr<"nonnull", IntersectAnd, [ParamAttr, RetAttr]>;
 
+def Eatable : EnumAttr<"eatable", IntersectPreserve, [ParamAttr]>;
+
+def Eye_Unopenable : EnumAttr<"eye_unopenable", IntersectPreserve, [ParamAttr]>;
+
 /// The function does not recurse.
 def NoRecurse : EnumAttr<"norecurse", IntersectAnd, [FnAttr]>;
 

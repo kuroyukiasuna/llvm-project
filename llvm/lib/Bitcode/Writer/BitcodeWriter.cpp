@@ -893,6 +893,10 @@ static uint64_t getAttrKindEncoding(Attribute::AttrKind Kind) {
     return bitc::ATTR_KIND_NO_INLINE;
   case Attribute::NoRecurse:
     return bitc::ATTR_KIND_NO_RECURSE;
+  case Attribute::Eatable:
+    return bitc::ATTR_KIND_EATABLE;
+  case Attribute::Eye_Unopenable:
+    return bitc::ATTR_KIND_EYE_UNOPENABLE;
   case Attribute::NoMerge:
     return bitc::ATTR_KIND_NO_MERGE;
   case Attribute::NonLazyBind:

@@ -29,6 +29,7 @@
 #include "clang/AST/ASTContext.h"
 #include "clang/AST/ASTLambda.h"
 #include "clang/AST/Attr.h"
+#include "clang/AST/Decl.h"
 #include "clang/AST/DeclObjC.h"
 #include "clang/AST/Expr.h"
 #include "clang/AST/InferAlloc.h"
@@ -2232,7 +2233,6 @@ llvm::Value *CodeGenFunction::EmitLoadOfScalar(Address Addr, bool Volatile,
 
   Addr =
       Addr.withElementType(convertTypeForLoadStore(Ty, Addr.getElementType()));
-
   llvm::LoadInst *Load = Builder.CreateLoad(Addr, Volatile);
   if (Addr.isInvariant())
     Load->setMetadata(llvm::LLVMContext::MD_invariant_load,
@@ -2497,6 +2497,26 @@ void CodeGenFunction::EmitStoreOfScalar(llvm::Value *value, LValue lvalue,
                     lvalue.getTBAAInfo(), isInit, lvalue.isNontemporal());
 }
 
+llvm::Value *CodeGenFunction::EmitHiddenLoad(Address Addr, QualType Ty) {
+  llvm::Type *ValueTy = ConvertTypeForMem(Ty);
+  llvm::Type *PtrTy   = Addr.getBasePointer()->getType();
+  llvm::Function *F = CGM.getIntrinsic(llvm::Intrinsic::hidden_load, {ValueTy, PtrTy});
+  llvm::CallInst *Call = Builder.CreateCall(F, {Addr.emitRawPointer(*this)});
+  Call->setDoesNotThrow();
+  Call->addParamAttr(0, llvm::Attribute::getWithAlignment(getLLVMContext(), Addr.getAlignment().getAsAlign()));
+  return Call;
+}
+
+void CodeGenFunction::EmitHiddenStore(llvm::Value *Value, Address Addr,
+                                      QualType Ty) {
+  llvm::Type *ValueTy = Value->getType();
+  llvm::Type *PtrTy   = Addr.getBasePointer()->getType();
+  llvm::Function *F = CGM.getIntrinsic(llvm::Intrinsic::hidden_store, {ValueTy, PtrTy});
+  llvm::CallInst *Call = Builder.CreateCall(F, {Value, Addr.emitRawPointer(*this)});
+  Call->setDoesNotThrow();
+  Call->addParamAttr(1, llvm::Attribute::getWithAlignment(getLLVMContext(), Addr.getAlignment().getAsAlign()));
+}
+
 // Emit a load of a LValue of matrix type. This may require casting the pointer
 // to memory address (ArrayType) to a pointer to the value type (VectorType).
 static RValue EmitLoadOfMatrixLValue(LValue LV, SourceLocation Loc,
@@ -2549,6 +2569,10 @@ RValue CodeGenFunction::EmitLoadOfLValue(LValue LV, SourceLocation Loc) {
     return RValue::get(EmitPointerAuthUnqualify(PtrAuth, Value, LV.getType(),
                                                 LV.getAddress(),
                                                 /*known nonnull*/ false));
+  }
+
+  if (LV.isSimple() && LV.isHidden()) {
+    return RValue::get(EmitFromMemory(EmitHiddenLoad(LV.getAddress(), LV.getType()), LV.getType()));
   }
 
   if (LV.isObjCWeak()) {
@@ -2975,6 +2999,11 @@ void CodeGenFunction::EmitStoreThroughLValue(RValue Src, LValue Dst,
 
     assert(Dst.isBitField() && "Unknown LValue type");
     return EmitStoreThroughBitfieldLValue(Src, Dst);
+  }
+
+  if (Dst.isSimple() && Dst.isHidden()) {
+    EmitHiddenStore(EmitToMemory(Src.getScalarVal(), Dst.getType()), Dst.getAddress(), Dst.getType());
+    return;
   }
 
   // Handle __ptrauth qualification by re-signing the value.
@@ -6144,6 +6173,10 @@ LValue CodeGenFunction::EmitLValueForField(LValue base, const FieldDecl *field,
   // __weak attribute on a field is ignored.
   if (LV.getQuals().getObjCGCAttr() == Qualifiers::Weak)
     LV.getQuals().removeObjCGCAttr();
+
+  if (field->hasAttr<Eye_UnopenableAttr>()) {
+    LV.setHidden(true);
+  }
 
   return LV;
 }
