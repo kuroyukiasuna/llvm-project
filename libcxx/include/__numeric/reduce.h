@@ -13,7 +13,10 @@
 #include <__config>
 #include <__functional/operations.h>
 #include <__iterator/iterator_traits.h>
+#include <__memory/pointer_traits.h>
+#include <__type_traits/is_constant_evaluated.h>
 #include <__type_traits/is_floating_point.h>
+#include <__type_traits/is_same.h>
 #include <__utility/move.h>
 
 #if !defined(_LIBCPP_HAS_NO_PRAGMA_SYSTEM_HEADER)
@@ -31,6 +34,20 @@ template <class _InputIterator, class _Tp, class _BinaryOp>
 [[nodiscard]]
 _LIBCPP_CONSTEXPR_SINCE_CXX20 _Tp reduce(_InputIterator __first, _InputIterator __last, _Tp __init, _BinaryOp __b) {
 #  ifndef __OPTIMIZE_SIZE__
+#    if __has_builtin(__builtin_reduce_assoc_fadd)
+  if constexpr (__libcpp_is_contiguous_iterator<_InputIterator>::value && is_same_v<_Tp, float> &&
+                is_same_v<_BinaryOp, plus<float>> &&
+                is_same_v<typename iterator_traits<_InputIterator>::value_type, float> &&
+                (is_same_v<typename iterator_traits<_InputIterator>::reference, float&> ||
+                 is_same_v<typename iterator_traits<_InputIterator>::reference, const float&>)) {
+    if (!std::__libcpp_is_constant_evaluated() && __last - __first == 16) {
+      using _Float16Vec = float __attribute__((vector_size(64)));
+      _Float16Vec __v;
+      __builtin_memcpy(&__v, std::__to_address(__first), sizeof(__v));
+      return __builtin_reduce_assoc_fadd(__v, __init);
+    }
+  }
+#    endif
   if constexpr (__has_random_access_iterator_category<_InputIterator>::value && is_floating_point_v<_Tp>) {
     // Unroll the loop using a 4-way tree reduction.
     // This is often more efficient than processing element by element.
