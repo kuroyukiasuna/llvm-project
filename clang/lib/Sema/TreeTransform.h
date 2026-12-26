@@ -8640,8 +8640,20 @@ TreeTransform<Derived>::TransformIfStmt(IfStmt *S) {
 
   // If this is a constexpr if, determine which arm we should instantiate.
   std::optional<bool> ConstexprConditionValue;
-  if (S->isConstexpr())
+  if (S->isConstexpr()) {
     ConstexprConditionValue = Cond.getKnownValue();
+    // Defer dependent branches until the generic lambda is instantiated.
+    if (!ConstexprConditionValue && Cond.get().second &&
+        Cond.get().second->isValueDependent() &&
+        isa<DependentScopeDeclRefExpr>(Cond.get().second)) {
+      const auto *MD = dyn_cast<CXXMethodDecl>(getSema().CurContext);
+      if (MD && MD->getParent()->isGenericLambda())
+        return getDerived().RebuildIfStmt(
+            S->getIfLoc(), S->getStatementKind(), S->getLParenLoc(), Cond,
+            S->getRParenLoc(), Init.get(), S->getThen(), S->getElseLoc(),
+            S->getElse());
+    }
+  }
 
   // Transform the "then" branch.
   StmtResult Then;
